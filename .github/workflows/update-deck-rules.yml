@@ -2,13 +2,11 @@ name: Atualizar regras de deck
 
 # Roda sozinho todo dia e pode ser disparado à mão.
 #
-# É um serviço separado do de preços de propósito: são minutos e falhas
-# independentes. Se a fonte de legalidade sair do ar, os preços continuam
-# saindo normalmente — e vice-versa.
+# Catálogo e regras são atualizados de forma independente.
 on:
   workflow_dispatch:
   schedule:
-    # 07:00 UTC = 04:00 no horário de Brasília, uma hora depois dos preços.
+    # 07:00 UTC = 04:00 no horário de Brasília.
     - cron: '0 7 * * *'
 
 permissions:
@@ -24,6 +22,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -46,4 +46,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add output/deck-rules.json
           git diff --cached --quiet || git commit -m "Atualizar regras de deck $(date -u +%F)"
+          git pull --rebase origin main
           git push

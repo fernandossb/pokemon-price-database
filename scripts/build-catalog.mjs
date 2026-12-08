@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { getSetInfo, listCards } from './providers/tcgdex.mjs';
 import { config, nowIso, readJson } from './lib.mjs';
 
+const publishCatalog = process.argv.includes('--publish');
+
 // Mapping-only bridge from existing TCGdex IDs to known Liga code variants.
 // It never supplies the edition name, card number, URL, or prices.
 const ligaCodeHints = new Map([
@@ -15,6 +17,9 @@ await fs.mkdir('work', { recursive: true });
 const cardsById = new Map();
 for (const language of config.languages) {
   const cards = await listCards(language);
+  if (!Array.isArray(cards) || !cards.length || cards.some(card => !card?.id || !card.name || !card.localId)) {
+    throw new Error(`Catálogo inválido ou vazio para ${language}; publicação cancelada.`);
+  }
   console.log(`${language}: ${cards.length} registros`);
   for (const card of cards) {
     const current = cardsById.get(card.id);
@@ -82,7 +87,7 @@ for (const card of cards) {
   card.marketplaceExclusionReason = pocketSet ? 'digital_only_tcg_pocket' : 'liga_print_unmatched';
   card.setTotal = setInfo.cardCount.official;
 }
-const ligaMap = await readJson('work/liga-version-map.json', null);
+const ligaMap = publishCatalog ? null : await readJson('work/liga-version-map.json', null);
 if (ligaMap) {
   const idHash = createHash('sha256').update(cards.map(card => card.id).join('\n')).digest('hex');
   if (ligaMap.cardIdHash !== idHash || !Array.isArray(ligaMap.matches)) {
@@ -107,4 +112,23 @@ if (ligaMap) {
 const hash = createHash('sha256').update(cards.map(card => `${card.id}::${card.edition || ''}::${card.localId || ''}`).join('\n')).digest('hex');
 const catalog = { generatedAt: nowIso(), hash, languages: config.languages, setCount: setIds.length, count: cards.length, cards };
 await fs.writeFile('work/catalog.json', JSON.stringify(catalog));
+if (publishCatalog) {
+  const previous = await readJson('output/catalog.json', null);
+  if (previous?.count && catalog.count < previous.count * 0.9) {
+    throw new Error('Queda superior a 10% no catálogo; publicação anterior preservada.');
+  }
+  const published = {
+    schemaVersion: 1, source: 'tcgdex', generatedAt: catalog.generatedAt,
+    hash, languages: catalog.languages, setCount: catalog.setCount, count: catalog.count,
+    cards: cards.map(card => ({
+      id: card.id, localId: card.localId, name: card.name,
+      namesByLanguage: card.namesByLanguage, setId: card.setId,
+      setName: card.tcgdexSetName, setTotal: card.setTotal,
+      availableLanguages: card.availableLanguages,
+    })),
+  };
+  await fs.mkdir('output', { recursive: true });
+  await fs.writeFile('output/catalog.json.tmp', JSON.stringify(published));
+  await fs.rename('output/catalog.json.tmp', 'output/catalog.json');
+}
 console.log(`Catálogo consolidado: ${cards.length} cartas | hash ${hash.slice(0, 12)}`);

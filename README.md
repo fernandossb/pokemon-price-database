@@ -1,5 +1,16 @@
 # Pokémon Price Database Brasil v0.7
 
+## Atualização automática atual
+
+A partir de 07/12/2026, este repositório atualiza somente o catálogo de cartas e as regras de decks. Os preços são mantidos pelo software externo; as instruções de preços abaixo são históricas.
+
+- Catálogo: diariamente às 03h de Brasília, em `output/catalog.json`, com IDs, nomes por idioma, coleções, numeração e idiomas disponíveis do TCGdex. Para gerar manualmente: `node scripts/build-catalog.mjs --publish`. Consulte `generatedAt` neste arquivo, independente do status antigo de preços.
+- Regras de decks: diariamente às 04h de Brasília, em `output/deck-rules.json`.
+- Publicação de preços desativada, inclusive ao iniciar manualmente o workflow antigo. Catálogo e regras não dependem da extensão ou do serviço local da Liga.
+
+O software consumidor deve ler `output/catalog.json` para receber novas cartas; os shards antigos de preços não são atualizados por esta rotina. Variantes detalhadas por carta não são recalculadas pelo catálogo resumido.
+
+
 Central externa de preços usada pelo POKECARD Brasil.
 
 ## Enums dinâmicos por carta
